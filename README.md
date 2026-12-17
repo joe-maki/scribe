@@ -315,6 +315,16 @@ language is documented in `src/scribe/conditions.py`; the built-in checks in `sr
   lines); an `owed` tracker for rulings, verdicts, reads and walks.
 - `decision-log`: decisions and open questions, as a minimal second example.
 
+## Further reading
+
+- [docs/overview.md](docs/overview.md): sieve, scribe and the map, and how the three fit together.
+- [docs/summary-faithfulness-research/](docs/summary-faithfulness-research/): the literature behind scribe's design
+  choices. It covers how LLM summaries drift from their sources ([error types](docs/summary-faithfulness-research/error_types.md),
+  [citation and attribution](docs/summary-faithfulness-research/citation_attribution.md)), how reliable LLM judges are
+  ([judge reliability](docs/summary-faithfulness-research/judge_reliability.md)), and which mitigations have measured
+  evidence ([mitigations](docs/summary-faithfulness-research/mitigations.md)).
+- [docs/map.md](docs/map.md): the project map.
+
 ## Tests
 
 ```sh
