@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scribe-records"
+version = "0.1.0"
+description = "A cited, self-checking record of what was learned: kinds, rules, trackers and views declared in config."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = ["PyYAML>=5.4", "sieve-docs @ git+https://github.com/joe-maki/sieve"]
+
+[project.scripts]
+scribe = "scribe.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+scribe = ["profiles/*.yaml"]

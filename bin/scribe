@@ -1,0 +1,11 @@
+#!/bin/sh
+# scribe, run straight from the checkout (edits are live; nothing to reinstall). Link it into ~/bin if you like.
+# scribe imports sieve as a library (the map reads sieve's index). By default sieve is a checkout beside this one;
+# SCRIBE_SRC and SIEVE_SRC override where each comes from.
+self="$0"
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case "$link" in /*) self="$link" ;; *) self="$(dirname "$self")/$link" ;; esac
+done
+root=$(cd "$(dirname "$self")/.." && pwd)
+PYTHONPATH="${SCRIBE_SRC:-$root/src}:${SIEVE_SRC:-$(dirname "$root")/sieve/src}" exec /usr/bin/python3 -m scribe "$@"

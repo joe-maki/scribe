@@ -1,0 +1,525 @@
+# research: a profile for empirical research notes — findings with their evidence level, chains of
+# experiments, rulings asked for and made, tools, corpora, concepts, and flags for gaps and rigor.
+# A workspace config extends it and adds paths (storage, tracker roots); see the README.
+
+common_fields:
+  check:
+    type: enum
+    values: [verified-in-data, matches-record, source-only, contradicted, needs-computation, unchecked]
+    doc: how far the record was checked against what it cites
+  checked: {type: date, doc: when the check label was last set}
+  tags: {type: list}
+
+kinds:
+  finding:
+    id_prefix: F
+    cite: required
+    headline: "{statement}"
+    doc: one result, with what it was measured on and how strong the evidence is
+    fields:
+      statement: {type: text, required: true}
+      numbers: {type: map, doc: "name: value; every number must appear in the cited lines, or match its data pointer"}
+      numbers_what:
+        type: map
+        doc: "one line per name in `numbers`: what that number measures, in what unit, on which texts, e.g.
+          'human_low: lower edge of the human p10–p90 band, % of words inside quotes, romance windows'"
+      n: {type: string, doc: "sample size with its unit, e.g. '303 windows, 393 docs'"}
+      unit: {type: string, doc: "unit of independence (author, prompt, chapter)"}
+      comparator: {type: string, doc: what it was compared against}
+      models: {type: string, doc: "which AI models, when an AI side is involved"}
+      control: {type: enum, values: [placebo, length, matched, none, n/a]}
+      length_control: {type: enum, values: [controlled, not-controlled, n/a]}
+      manipulation_check: {type: enum, values: [passed, failed, none, n/a]}
+      zone_error: {type: string, doc: "error rate in the decision zone, beside any AUC"}
+      lever: {type: bool, doc: true when this measures an edit or rewrite meant to move something}
+      evidence: {type: enum, required: true, values: [untested, dev-only, explore, heldout, confirmed, failed-heldout]}
+      certainty:
+        type: enum
+        values: [high, moderate, low, very-low]
+        labels: {high: high certainty, moderate: moderate certainty, low: low certainty, very-low: very low certainty}
+        doc: "how far to trust it, GRADE-style: start from the evidence level, go down for post hoc, no control, one small
+          sample, a null without a manipulation check. The ceiling rules cap it; pages print the label, never prose"
+      certainty_why: {type: text, doc: "the start level and each step down, e.g. 'explore → moderate; post hoc → low'"}
+      direction:
+        type: enum
+        values: [as-predicted, against, null-result, mixed, descriptive]
+        doc: "as-predicted / against / mixed / null-result compare the result with a prediction written down BEFORE it (a
+          prereg, plan or frozen list), cited with `role: prediction`; with no such passage, descriptive. null-result: a
+          predicted effect that did not appear (not a reversal)"
+      scope:
+        type: group
+        doc: what the result was measured on (limits on reading it go in `caveats`)
+        fields:
+          texts: {type: list, doc: "the text sets measured or compared, as the source names them, e.g. [draft chapters, published novels]"}
+          genre: {type: list, values: [romance, romantasy, fantasy, literary, flash, mixed], doc: the genres of those texts}
+          grain:
+            type: enum
+            values: [word, sentence, turn, paragraph, exchange, scene, window, chapter, document, plan]
+            doc: "the unit each measurement is taken on (turn: one speaker's line of dialogue; exchange: a line and its reply)"
+          length: {type: string, doc: "a length window or filter, e.g. '60–180 w', '1,600-word windows', '≥ 300 words in quotes'"}
+      caveats: {type: list, doc: "limits on reading the result, one per item: confounds, post-hoc choices, steering, circularity"}
+      post_hoc: {type: bool}
+      status: {type: enum, required: true, values: [current, superseded, retracted, removed]}
+      superseded_by: {type: ref, kinds: [finding]}
+      experiment: {type: ref, kinds: [experiment]}
+
+  experiment:
+    id_prefix: X
+    cite: required
+    headline: "{folder}"
+    doc: one run or wave, where it lives and what it found
+    fields:
+      folder: {type: string, required: true}
+      question: {type: text}
+      date: {type: date}
+      prereg: {type: string, doc: path of the frozen plan (and its hash file)}
+      arms: {type: list}
+      findings: {type: refs, kinds: [finding]}
+      deviations: {type: text}
+      status: {type: enum, required: true, values: [planned, running, paused, done, stopped, removed]}  # paused: waiting on a ruling, a read or a person
+
+  chain:
+    id_prefix: CH
+    cite: optional
+    headline: "{question}"
+    doc: a line of inquiry, step by step, with why each step led to the next
+    fields:
+      question: {type: text, required: true}
+      asked_by: {type: string}
+      steps: {type: steps, kinds: [experiment, finding, ruling, chain], doc: "[{ref, why_next, date}]"}
+      open: {type: refs, kinds: [ruling, flag, finding]}
+      stands: {type: claims, doc: "where the line stands now: one sentence per claim, each naming the records it rests on"}
+      next: {type: claims, doc: "what would move it on and who owes it, one item per sentence, naming the rulings or flags"}
+      closed_because: {type: text}
+      status: {type: enum, required: true, values: [active, paused, closed, removed]}
+
+  ruling:
+    id_prefix: RU
+    cite: required
+    headline: "{question}"
+    doc: a decision asked of the author, and what was decided
+    fields:
+      question: {type: text, required: true}
+      status: {type: enum, required: true, values: [open, ruled, withdrawn, removed]}
+      ruling: {type: text}
+      ruled_on: {type: date}
+      ruled_by: {type: string}
+      about: {type: refs, doc: the experiments or findings the decision is about}
+      ids: {type: list, doc: "ids the documents use for it, e.g. NT-Q2"}
+
+  tool:
+    id_prefix: T
+    cite: optional
+    headline: "{path}"
+    fields:
+      does: {type: text, required: true}
+      path: {type: string, required: true}
+      runbook: {type: string}
+      inputs: {type: text}
+      outputs: {type: text}
+      status: {type: enum, values: [active, retired, removed]}
+
+  corpus:
+    id_prefix: CO
+    cite: optional
+    headline: "{registry_id}"
+    doc: a pointer to the corpus registry entry, never a copy of it; facet labels only
+    fields:
+      registry_id: {type: string, required: true}
+      role: {type: enum, values: [band, reference, ai-comparator, subject, discovery]}
+      notes: {type: text}
+      status: {type: enum, values: [active, retired, removed]}
+
+  concept:
+    id_prefix: C
+    cite: optional
+    headline: "{definition}"
+    fields:
+      definition: {type: text, required: true}
+      term: {type: string, doc: "the word as the documents write it, e.g. an acronym"}
+      aliases: {type: list}
+      not_to_confuse_with: {type: refs, kinds: [concept]}
+      first_used: {type: string}
+      status: {type: enum, values: [current, retired, removed]}
+
+  flag:
+    id_prefix: FL
+    cite: optional
+    headline: "{type}: {note}"
+    doc: a gap, contradiction or rigor question for a person to look at
+    fields:
+      type: {type: enum, required: true, values: [gap, contradiction, rigor, memory-only, stale, other]}
+      note: {type: text, required: true}
+      about: {type: refs}
+      lens: {type: string, doc: the method rule it rests on}
+      raised: {type: date}
+      resolved_in: {type: string}
+      status: {type: enum, required: true, values: [open, resolved, wontfix, removed]}
+
+  structure:
+    id_prefix: ST
+    cite: required
+    headline: "{claim} {to}"
+    doc: >-
+      how one folder of work relates to another, as its own documents say (the map guesses this from links; a cited
+      claim labels the map's edge, or adds one, and never moves a folder). Without a cite that checks clean it does
+      not override the map
+    fields:
+      from: {type: string, required: true, doc: "the folder the claim is about, e.g. ~/notes/work/2026-10-07-pilot"}
+      claim: {type: enum, required: true, values: [builds-on, continues, part-of, same-line-as]}
+      to: {type: string, required: true, doc: "a folder, or a record id (the map uses the folder of its first cite)"}
+      status: {type: enum, values: [current, retracted, removed]}
+
+# Cite roles: a cite may say what its passage is (`role:`). Blind packets label the passage, and say what its absence
+# means. Rules test roles with the `cite.roles` condition field.
+cite_roles:
+  prediction:
+    label: "the prediction, written down before the result. `direction` compares the result with this passage"
+    absent: "no prediction written before the result is on record, so `direction` is descriptive"
+
+# Interpretive text: what a model or a person wrote ABOUT the records (units.py). These sentences are what drifts
+# (summaries drift from their sources more than records do), so they carry review marks and the wording rules.
+interpretation:
+  fields:
+    chain: [stands, next, steps.why_next, body]
+    finding: [statement]
+    flag: [note]
+  follow: [findings]
+  grade: {field: certainty, order: [very-low, low, moderate, high]}
+
+# The graph (graph.py): which references mean "this text was written from that record". When the record changes, the
+# text resting on it is flagged until someone re-reads it and runs `scribe ack`.
+# Clues (clues.py): suspected errors filed by agents, triaged before anything changes. `already_open` says which records
+# already carry a target as an open question, so R0 can say "FL-009 is already about this". `may_close` lists the class
+# groups (triage.GROUP: numeric, status, qualifier, omission) whose clues R1 may close alone as unfounded, when two
+# arms from different families agree on not-corroborated with every quote checked. It is set from a calibration
+# against pass marks written down beforehand, never by guess; a group not listed always escalates.
+clues:
+  already_open: {kinds: [flag], field: about, where: {field: status, eq: open}}
+  may_close: []
+
+graph:
+  rests_on: {chain: [stands, next, steps], flag: [about], ruling: [about]}
+  omit: [checked, numbers_what]      # definitions describe the numbers; they are not what a claim rests on
+  unsound: {field: status, in: [superseded, retracted]}
+
+# Context bundles (context.py): what a full entry shows, per kind.
+context:
+  fields:
+    finding: [statement, certainty, certainty_why, evidence, direction, scope, caveats, status]
+    chain: [question, stands, next]
+    flag: [type, note, status]
+    ruling: [question, status, ruling]
+    experiment: [folder, question, status]
+    concept: [term, definition]
+
+# Provenance (provenance.py): stated values live in `numbers`; a record's `data:` pointers recheck them against the
+# experiment's output files on every `scribe check`.
+provenance:
+  values: numbers
+  defs: numbers_what
+
+# Blind double extraction (extract.py): the fields a second reader fills in from the sources, never seeing the record.
+extract:
+  kinds: [finding]
+  fields: [n, unit, comparator, models, direction, scope, evidence, post_hoc, lever, control]
+  role_fields: {direction: prediction}   # a direction read counts only from a packet that marked the prediction passage
+  context: 12
+
+review:
+  authority: author
+  show: [certainty, certainty_why, evidence, direction, n, scope, caveats, post_hoc, status]
+  quote_lines: 6
+  write_rules:
+    - One sentence per claim. Each names, in `refs`, the records it rests on.
+    - Don't put certainty into words. The page prints each sentence's certainty from its records. "Shows", "turned out" and
+      "confirms" are for records that are all high certainty.
+    - Carry the scope. Say what it was measured on (n, genre, one chapter, the explore half) whenever the claim would read
+      wider without it.
+    - Say whose conclusion it is. Rulings and blind reads are the author's. Readings, diagnoses and causal stories are the
+      session's; say so.
+    - "A corrected figure replaces the old one. Never mix them; cite the old figure only as history, with `old: true` on its cite."
+    - Name the open flags and the against or null findings that change the reading, or leave one out on purpose.
+    - Never take wording from a reviewer's note. Go back to the records and the quoted lines.
+
+# Rigor rules. `lens` names the method rule each one rests on (the ids of your method guide).
+rules:
+  open-list-stale:
+    type: refs-where
+    kinds: [chain]
+    field: open
+    require: {field: status, in: [open]}
+    severity: warn
+    message: the chain lists as open an item whose status is no longer open
+    why: an audit found a ruled ruling still listed as open; only reading the rendered page caught it
+  numbers-in-cite:
+    type: numbers-in-cite
+    kinds: [finding]
+    field: numbers
+    severity: warn
+  direction-unpredicted:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: direction, in: [as-predicted, against, mixed, null-result]},
+               {not: {field: cite.roles, contains: prediction}}]}
+    severity: warn
+    message: "a direction against a prediction, with no cite of the prediction (`role: prediction`): cite where it was
+      written down before the result, or call it descriptive"
+    why: "two rounds of blind reads and adjudication moved one finding's direction three times; whether a result went
+      as predicted can't be read off the result, only off the prediction"
+  lever-without-control:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: lever, eq: true}, {any: [{field: control, missing: true}, {field: control, eq: none}]}]}
+    message: a lever result with no placebo or matched control
+    lens: P1 P2
+  dev-only-stated-as-current:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: evidence, eq: dev-only}, {field: status, eq: current},
+               {not: {field: statement, matches: '(?i)\bdev\b|explore|tuned|in-sample'}}]}
+    message: measured only on the data it was tuned on, and the statement doesn't say so
+    lens: R2 R3
+  post-hoc-unmarked:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: post_hoc, eq: true}, {not: {field: statement, matches: '(?i)post.?hoc|after seeing'}}]}
+    message: a post hoc result whose statement doesn't say post hoc
+    lens: R2
+  auc-without-zone-error:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: numbers, matches: '(?i)\bauc\b'}, {field: zone_error, missing: true}]}
+    message: an AUC with no error rate in the decision zone beside it
+    lens: B8
+  rate-without-length-control:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: numbers, matches: '(?i)\bauc\b|per 1k|rate'}, {field: length_control, missing: true}]}
+    message: a rate or AUC with no length control recorded
+    lens: E1
+  ai-side-without-models:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: comparator, matches: '(?i)\bAI\b|model'}, {field: models, missing: true}]}
+    message: an AI comparison that doesn't name the models
+    lens: C6
+  null-without-manipulation-check:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: direction, eq: null-result}, {any: [{field: manipulation_check, missing: true},
+                                                     {field: manipulation_check, eq: none}]}]}
+    message: a null result with no check that the manipulation happened
+    lens: P4
+  memory-only:
+    type: when
+    if: {field: cite.paths, all_match: ["~/.claude/projects/*/memory/*"]}
+    message: rests only on a memory note; cite the document it points to
+    lens: summary-not-source
+  superseded-without-successor:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: status, eq: superseded}, {field: superseded_by, missing: true}]}
+    message: superseded, but by what?
+    severity: warn
+  ruled-without-ruling:
+    type: when
+    kinds: [ruling]
+    if: {all: [{field: status, eq: ruled}, {field: ruling, missing: true}]}
+    message: marked ruled with no ruling text
+    severity: warn
+  # Certainty ceilings, as GRADE downgrades: a finding's certainty can't sit above what its own fields allow.
+  certainty-above-evidence:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: certainty, eq: high}, {field: evidence, nin: [heldout, confirmed]}]}
+    message: high certainty needs held-out or confirmed evidence
+    severity: warn
+    lens: GRADE
+  certainty-dev-only:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: certainty, in: [high, moderate]}, {field: evidence, in: [untested, dev-only, failed-heldout]}]}
+    message: untested, dev-only or failed-held-out evidence is low certainty at most
+    severity: warn
+    lens: GRADE R2
+  certainty-post-hoc:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: certainty, in: [high, moderate]}, {field: post_hoc, eq: true}]}
+    message: a post hoc result is low certainty at most
+    severity: warn
+    lens: GRADE R2
+  certainty-null-unchecked:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: certainty, in: [high, moderate]}, {field: direction, eq: null-result},
+               {any: [{field: manipulation_check, missing: true}, {field: manipulation_check, eq: none}]}]}
+    message: a null with no manipulation check is low certainty at most
+    severity: warn
+    lens: GRADE P4
+  certainty-lever-uncontrolled:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: certainty, in: [high, moderate]}, {field: lever, eq: true},
+               {any: [{field: control, missing: true}, {field: control, eq: none}]}]}
+    message: a lever with no control is low certainty at most
+    severity: warn
+    lens: GRADE P1
+  current-without-certainty:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: status, eq: current}, {field: certainty, missing: true}]}
+    message: a current finding with no certainty level
+    severity: info
+
+  # Wording on interpretive text (units.py). These point at words for a reviewer and never rewrite. The markers are
+  # Peters & Chin-Yee's (2025): settled wording over weaker evidence, generic claims, and advice drawn from findings.
+  settled-wording:
+    type: wording
+    kinds: [chain, finding, flag]
+    match: '(?i)(?<!not )(?<!not yet )(?<!n''t )(?<!n''t yet )\b(turned out|shows?|showed|shown|proves?|proved|proven|confirms|confirmed|establish(?:es|ed)?|demonstrat\w*|is a tell|clearly|definitely|settled)\b'
+    rests_on: {any: [{field: certainty, in: [moderate, low, very-low]}, {all: [{field: kind, eq: flag}, {field: status, eq: open}]}]}
+    message: settled wording over a record below high certainty, or over an open flag
+    severity: review
+    lens: Peters2025 hedge
+  generic-wording:
+    type: wording
+    kinds: [chain, finding]
+    match: '(?i)\b((?:every|all|any|each) (?:AI|models?|famil(?:y|ies)|genres?|shelf|shelves|corpus|corpora|writers?|humans?)|universally|regardless of|in general|AI (?:does|is|has|writes|uses|lacks)|human writers (?:do|are|use|give))\b'
+    message: a generic claim; does the scope of the records reach that far?
+    severity: review
+    lens: Peters2025 generic
+  advice-in-summary:
+    type: wording
+    kinds: [chain, finding]
+    fields: [stands, statement]
+    match: '(?i)(?<![/\w])(should|must|needs? to|recommend\w*|ought to)(?![/\w])(?!\s*\d)'
+    message: advice drawn from findings in a summary of findings
+    severity: review
+    lens: Peters2025 action
+  summary-cites-superseded:
+    type: refs-where
+    kinds: [chain]
+    field: stands
+    require: {any: [{field: kind, ne: finding}, {field: status, eq: current}]}
+    message: '"Where it stands" rests on a finding that is no longer current'
+    severity: warn
+  summary-covers:
+    type: covers
+    kinds: [chain]
+    field: stands
+    must: {any: [{all: [{field: kind, eq: flag}, {field: status, eq: open}]},
+                 {all: [{field: kind, eq: finding}, {field: status, eq: current}, {field: direction, in: [against, null-result, mixed]}]}]}
+    message: '"Where it stands" names none of these open flags or against, null or mixed findings on the page'
+    severity: review
+    lens: omission
+
+  current-but-unchecked:
+    type: when
+    kinds: [finding]
+    if: {all: [{field: status, eq: current}, {any: [{field: check, missing: true}, {field: check, eq: unchecked}]}]}
+    message: a current finding nobody has checked against its source
+    severity: info
+
+# Owed items: lines saying a ruling, verdict, walk, read, review or labels are owed, and the later line that
+# settled each one. A workspace config adds `roots` and `files`.
+trackers:
+  owed:
+    title: Owed rulings, verdicts, reads and walks
+    roots: []
+    include: ["*.md"]
+    exclude: ["*/packets/*", "*/m-packets/*", "*/judgments/*", "*/key/*", "*/node_modules/*"]
+    unit_depth: 1
+    ask:
+      - '(?i)\b(ruling|verdict|walk|read|decision|review|label|sign-off)s? (are |is |still )?owed\b'
+      - '(?i)\bowed:? (author )?(ruling|verdict|decision|read|walk|label)s?\b'
+    ids: '\b[A-Z][A-Z0-9]{1,5}-[RQD]\d+[a-z]?\b'
+    settle_files: ["*RULING*", "*ruling*", "*DECISION*", "*decision*", "HANDOFF*", "README*", "PASTE*"]
+    settle_words:
+      - '(?i)\bruled\b'
+      - '(?i)\bruling:'
+      - '(?i)\bdecided\b'
+      - '(?i)\bauthor (chose|ruled|approved|rejected|picked|decided)\b'
+      - '(?i)\b(approved|rejected)\b'
+      - '(?i)\bverdict:'
+      - '(?i)\b(walk|read|review)(ed)? (done|complete|finished)\b'
+      - '(?i)\blabels (done|filled|in)\b'
+    stopwords: [owed, ruling, rulings, verdict, verdicts, author, still, done, wave, open, next, todo]
+    min_keywords: 2
+    min_share: 0.3
+    follow_cited: true
+    page: owed.md
+
+views:
+  findings:
+    type: table
+    page: findings.md
+    title: Findings
+    kinds: [finding]
+    group_by: status
+    sort: id
+    columns: [id, headline, certainty, trust, evidence, direction, cite]
+  chains:
+    type: sequence
+    dir: chains
+    kinds: [chain]
+    steps: steps
+    lead: {stands: Where it stands, next: Next}
+    graded: [stands]
+    show: [evidence, status, check, drift]
+    expand: {findings: [certainty, trust, n, scope, evidence, direction, drift]}
+    sections:
+      open:
+        title: Open
+        columns: [status, cite]
+        where: {field: status, in: [open]}
+        gather: {kinds: [ruling, flag]}
+        split_by: kind
+        labels: {ruling: "Rulings the author owes", flag: "Flags awaiting the author's real-or-noise verdict", finding: Findings}
+    uncovered:
+      field: stands
+      title: On this page, but not in "Where it stands"
+      intro: Records the page shows that no sentence of the summary names. Any of these might change the reading.
+      kinds: [finding, flag]
+      where: {any: [{field: status, in: [current, open]}]}
+      columns: [certainty, direction, status]
+    terms: {kinds: [concept], names: [term, aliases]}
+  rulings:
+    type: table
+    page: rulings.md
+    title: Rulings
+    kinds: [ruling]
+    group_by: status
+    columns: [id, headline, ruled_on, ruling, cite]
+  flags:
+    type: table
+    page: flags.md
+    title: Open flags
+    kinds: [flag]
+    where: {field: status, eq: open}
+    group_by: type
+    columns: [id, note, about, lens, cite]
+  glossary:
+    type: table
+    page: glossary.md
+    title: Concepts
+    kinds: [concept]
+    columns: [id, headline, aliases, first_used]
+  tools:
+    type: table
+    page: tools.md
+    title: Tools
+    kinds: [tool]
+    columns: [id, path, does, runbook]
+
+# The map (map/claims.py): the kind whose records say how folders relate, and which of its fields hold what. A claim
+# whose cites check clean labels the map's own edge from → to (or adds one, provenance RECORDED); it never moves a
+# folder. A record matching `drop` is never applied; `folder` claims also label the `from` folder.
+map:
+  claims:
+    kind: structure
+    fields: {from: from, to: to, claim: claim}
+    drop: {field: status, in: [retracted, removed]}
+    relations: {builds-on: buildsOn, continues: continues, part-of: partOf, same-line-as: sameLineAs}
+    folder: [part-of]

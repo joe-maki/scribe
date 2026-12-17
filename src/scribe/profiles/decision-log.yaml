@@ -1,0 +1,66 @@
+# decision-log: a small, unrelated profile — a team's decisions and open questions. It exists to show (and
+# test) that the engine carries no vocabulary of its own: everything below is config.
+
+common_fields:
+  owner: {type: string}
+
+kinds:
+  decision:
+    id_prefix: D
+    cite: optional
+    headline: "{choice}"
+    fields:
+      question: {type: text, required: true}
+      choice: {type: text, required: true}
+      alternatives: {type: list}
+      status: {type: enum, required: true, values: [proposed, decided, reversed, removed]}
+      decided_on: {type: date}
+      supersedes: {type: ref, kinds: [decision]}
+  question:
+    id_prefix: Q
+    cite: optional
+    headline: "{text}"
+    fields:
+      text: {type: text, required: true}
+      status: {type: enum, required: true, values: [open, answered, dropped, removed]}
+      answer: {type: ref, kinds: [decision]}
+
+rules:
+  decided-needs-date:
+    type: when
+    kinds: [decision]
+    if: {all: [{field: status, eq: decided}, {field: decided_on, missing: true}]}
+    message: decided, but when?
+    severity: warn
+  answered-needs-answer:
+    type: when
+    kinds: [question]
+    if: {all: [{field: status, eq: answered}, {field: answer, missing: true}]}
+    message: answered, but no decision linked
+    severity: warn
+
+trackers:
+  needed:
+    title: Decisions needed
+    roots: []
+    ask: ['(?i)\bdecision (is )?needed\b', '\bTBD\b']
+    ids: '\bD-\d+\b'
+    settle_files: ["*"]
+    settle_words: ['(?i)\bdecided\b']
+    page: needed.md
+
+views:
+  decisions:
+    type: table
+    page: decisions.md
+    title: Decisions
+    kinds: [decision]
+    group_by: status
+    columns: [id, headline, owner, decided_on]
+  open-questions:
+    type: table
+    page: open-questions.md
+    title: Open questions
+    kinds: [question]
+    where: {field: status, eq: open}
+    columns: [id, headline, owner]
